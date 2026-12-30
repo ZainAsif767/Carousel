@@ -1,0 +1,281 @@
+:root {
+  color-scheme: light dark;
+
+  /* Colours are named after the things they come from. */
+
+  /* The room: daylight with the lights on, a projection room with them off. */
+  --room: light-dark(#e7eae9, #17181a);
+  --ink: light-dark(#1f2022, #ecebe6);
+  --muted: light-dark(#585c61, #a6a8aa);
+  --line: light-dark(rgb(31 32 34 / 0.16), rgb(236 235 230 / 0.18));
+
+  /* Slide-mount card: the same in both rooms. */
+  --card: #efebe1;
+  --card-edge: #d8d2c4;
+  --card-ink: #2a2927;
+  --card-muted: #66625a;
+
+  /* Projector and tray plastic. */
+  --tray: #232427;
+  --tray-raised: #303236;
+  --tray-ink: #ecebe6;
+
+  /* Opal acrylic of the light table. Lit from below, so it stays pale when
+     the room goes dark. */
+  --table: light-dark(#f7f9f8, #e9eceb);
+  --table-frame: light-dark(#b6babd, #3a3c40);
+
+  /* The red dot stuck on a mount's corner so it goes in the right way up.
+     The one hot colour. --spot-text is the variant safe for small type. */
+  --spot: #d63b2a;
+  --spot-text: light-dark(#b02c1d, #ff8672);
+
+  /* Warm white of the projector lamp. */
+  --lamp: #fff4dc;
+
+  --focus: light-dark(#1f5fd6, #9cc0ff);
+
+  --font: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  /* The processing stamp printed on a mount. Short strings only. */
+  --font-stamp: 'DM Mono', ui-monospace, monospace;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* The projector's gate: slow to start, quick through, soft landing. */
+  --ease-gate: cubic-bezier(0.7, 0, 0.2, 1);
+
+  font-family: var(--font);
+  font-optical-sizing: auto;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* The lights: registered as colours, the tokens that differ between the rooms
+   can be faded where they are defined, so everything dims together. (The cost:
+   an element with its own color-scheme inherits the room's value of these.) */
+@property --room {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e7eae9;
+}
+
+@property --ink {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1f2022;
+}
+
+@property --muted {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #585c61;
+}
+
+@property --line {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(31 32 34 / 0.16);
+}
+
+@property --table {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f7f9f8;
+}
+
+@property --table-frame {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b6babd;
+}
+
+@property --spot-text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b02c1d;
+}
+
+:root {
+  transition-property: --room, --ink, --muted, --line, --table, --table-frame, --spot-text;
+  transition-duration: 0.4s;
+  transition-timing-function: ease-in-out;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Room around a slide that is scrolled into view, so its mount shows too. */
+html {
+  scroll-padding-block: 6rem;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--room);
+  color: var(--ink);
+}
+
+h1,
+h2,
+p,
+ul {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Changing view: the open slide is carried between the table and the projector.
+   --vt is the length of the carry; raise it to look at the move mid-way. */
+:root {
+  --vt: 0.56s;
+}
+
+/* Left alone, the browser would swap the whole page for a picture of itself.
+   Only the view is captured, so the header stays live: its switch is seen
+   moving and still answers. */
+:root {
+  view-transition-name: none;
+}
+
+/* The two views are different heights. Each keeps its own size instead of being
+   stretched to the other's. */
+::view-transition-group(view) {
+  animation-duration: var(--vt);
+}
+
+::view-transition-old(view),
+::view-transition-new(view) {
+  height: auto;
+  mix-blend-mode: normal;
+}
+
+/* The old view clears before the new one comes up, so they never show through
+   each other. */
+::view-transition-old(view) {
+  animation: vt-out calc(var(--vt) * 0.35) ease-out both;
+}
+
+::view-transition-new(view) {
+  animation: vt-in calc(var(--vt) * 0.5) calc(var(--vt) * 0.35) ease-out both;
+}
+
+::view-transition-group(project-window) {
+  z-index: 1;
+  animation-duration: var(--vt);
+  animation-timing-function: var(--ease-gate);
+}
+
+/* The frame being carried. Its corners go from the film window's to the
+   screen's, or back. */
+::view-transition-image-pair(project-window) {
+  overflow: clip;
+  animation: vt-to-table var(--vt) var(--ease-gate) both;
+}
+
+:root:has([data-view='showcase'])::view-transition-image-pair(project-window) {
+  animation-name: vt-to-screen;
+}
+
+/* Both pictures fill the frame, cropped rather than squashed. The old one stays
+   solid underneath while the new one comes up over it, so nothing behind shows
+   through. What is written on the screen is only seen near the projector end:
+   it goes first on the way out and arrives last on the way in. */
+::view-transition-old(project-window),
+::view-transition-new(project-window) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(project-window) {
+  animation: none;
+}
+
+::view-transition-new(project-window) {
+  animation: vt-in calc(var(--vt) * 0.45) ease-out both;
+}
+
+:root:has([data-view='showcase'])::view-transition-new(project-window) {
+  animation-delay: calc(var(--vt) * 0.55);
+}
+
+/* Lets clicks through to the header while a slide is on its way. */
+::view-transition {
+  pointer-events: none;
+}
+
+@keyframes vt-to-screen {
+  from {
+    border-radius: 5px;
+  }
+  to {
+    border-radius: 8px;
+  }
+}
+
+@keyframes vt-to-table {
+  from {
+    border-radius: 8px;
+  }
+  to {
+    border-radius: 5px;
+  }
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

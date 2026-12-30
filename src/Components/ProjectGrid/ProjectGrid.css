@@ -1,0 +1,363 @@
+/* The table ---------------------------------------------------------------- */
+
+.table-top {
+  --cols: 1;
+  --gap: clamp(20px, 3.2cqi, 48px);
+  --edge: clamp(8px, 1cqi, 14px);
+  --margin: clamp(16px, 3.4cqi, 52px);
+
+  container-type: inline-size;
+}
+
+/* An object with an edge: a metal frame with a lit rim, a visible front face,
+   and the floor's shadow under it. Only as wide as its slides need. */
+.table-top__frame {
+  --metal-light: color-mix(in srgb, var(--table-frame), white 34%);
+  --metal-dark: color-mix(in srgb, var(--table-frame), black 34%);
+
+  max-width: calc(
+    var(--cols) * 28rem + (var(--cols) - 1) * var(--gap) + 2 * (var(--margin) + var(--edge))
+  );
+  margin: 0 auto 28px;
+  padding: var(--edge);
+  border-radius: 14px;
+  background: var(--table-frame);
+  box-shadow:
+    inset 0 1px 0 var(--metal-light),
+    inset 0 0 0 1px color-mix(in srgb, var(--table-frame), black 12%),
+    0 7px 0 var(--metal-dark),
+    0 9px 3px rgb(0 0 0 / 0.22),
+    0 34px 44px -20px rgb(0 0 0 / 0.42);
+}
+
+.table-top__surface {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  /* Rows stay far enough apart that a lifted slide clears the caption above. */
+  gap: max(60px, var(--gap) + 12px) var(--gap);
+  padding: calc(var(--margin) + 12px) var(--margin) calc(var(--margin) + 6px);
+  border-radius: 5px;
+  /* Even light, falling off only where the acrylic meets the frame. */
+  background: var(--table);
+  box-shadow:
+    0 0 0 1px var(--metal-dark),
+    inset 0 0 26px rgb(70 84 88 / 0.14),
+    inset 0 2px 3px rgb(20 26 30 / 0.2);
+}
+
+@container (min-width: 620px) {
+  .table-top__frame {
+    --cols: var(--fit-2);
+  }
+}
+
+@container (min-width: 1000px) {
+  .table-top__frame {
+    --cols: var(--fit-3);
+  }
+}
+
+@container (min-width: 1600px) {
+  .table-top__frame {
+    --cols: var(--fit-4);
+  }
+}
+
+/* A slide ------------------------------------------------------------------- */
+
+.table-slide {
+  /* How far the strip is tucked under the mount, and how far the mount has to
+     rise to uncover the line printed there. */
+  --tuck: 46px;
+  --lift: 38px;
+  --speed: 0.42s;
+
+  /* The table is lit, so what lies on it is seen in daylight even with the room
+     lights off. Without this the focus ring would be the pale dark-room blue. */
+  color-scheme: light;
+
+  position: relative;
+  flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  min-width: 0;
+  container-type: inline-size;
+  translate: var(--x) var(--y);
+}
+
+.table-slide__button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  color: var(--card-ink);
+  text-align: left;
+}
+
+.table-slide__button:focus-visible {
+  outline: none;
+}
+
+.table-slide__mount {
+  position: relative;
+  z-index: 1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3cqi;
+  /* Square like a real mount. With the width fixed, a long title makes the card
+     taller; left to itself the ratio would make it wider than its column. */
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 5cqi 6.5cqi 5cqi;
+  border-radius: 2.6cqi;
+  background: var(--card);
+  /* Card has a thickness: a lit top edge and a darker lower one. */
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--card), white 70%),
+    inset 0 -1.5px 0 var(--card-edge),
+    inset 0 0 0 1px color-mix(in srgb, var(--card-edge), transparent 45%),
+    0 1px 2px rgb(30 34 38 / 0.32),
+    0 3px 7px -2px rgb(30 34 38 / 0.3);
+  rotate: var(--tilt);
+  transform-origin: 50% 100%;
+  transition:
+    translate var(--speed) var(--ease-out),
+    rotate var(--speed) var(--ease-out),
+    scale var(--speed) var(--ease-out);
+}
+
+/* The longer shadow of a slide held above the table. Faded in, because
+   animating box-shadow repaints the card on every frame. */
+.table-slide__mount::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow:
+    0 10px 12px -8px rgb(30 34 38 / 0.2),
+    0 54px 48px -20px rgb(30 34 38 / 0.42);
+  opacity: 0;
+  transition: opacity var(--speed) ease;
+}
+
+.table-slide__title {
+  font-size: clamp(1.75rem, 12.6cqi, 3.5rem);
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 0.95;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Film --------------------------------------------------------------------- */
+
+.table-slide__window {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  margin-block: auto;
+  overflow: hidden;
+  border-radius: 1.3cqi;
+  background: color-mix(in srgb, var(--accent, var(--card-muted)) 55%, var(--tray));
+}
+
+/* The cut edge of the card, and the thin black rebate of the film inside it. */
+.table-slide__window::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(16 17 19 / 0.85),
+    inset 0 3px 5px rgb(16 17 19 / 0.35);
+}
+
+/* Lit from behind, film is brighter and more saturated than a print. */
+.table-slide__film {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(1.2) brightness(1.14) contrast(1.02);
+}
+
+/* Print on the mount ------------------------------------------------------- */
+
+.table-slide__print {
+  display: flex;
+  align-items: center;
+  gap: 3.2cqi;
+}
+
+.table-slide__dot {
+  flex: none;
+  width: max(14px, 4.6cqi);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--spot);
+}
+
+.table-slide__facts {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.table-slide__kind {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.table-slide__credit {
+  font-size: 0.8125rem;
+  color: var(--card-muted);
+}
+
+.table-slide__stamp {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  font-family: var(--font-stamp);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  color: var(--card-muted);
+}
+
+.table-slide__number {
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--card-ink);
+}
+
+/* The caption strip -------------------------------------------------------- */
+
+.table-slide__strip {
+  grid-row: 2;
+  display: grid;
+  margin: calc(-1 * var(--tuck)) 5cqi 0;
+  padding: 0 4.5cqi 14px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--card), white 62%);
+  box-shadow: 0 1px 2px rgb(30 34 38 / 0.26);
+  rotate: calc(var(--tilt) * -0.35);
+}
+
+.table-slide__open {
+  display: flex;
+  align-items: center;
+  height: calc(var(--tuck) - 8px);
+  padding-top: 15px;
+  font-size: 1rem;
+  font-weight: 700;
+  font-stretch: 85%;
+  line-height: 1;
+}
+
+.table-slide__summary {
+  padding-top: 20px;
+  font-size: 0.9375rem;
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+
+/* The loupe ---------------------------------------------------------------- */
+
+.table-slide__lens {
+  --zoom: 2;
+  --size: 46cqi;
+
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--film-left, 0px) + var(--at-x, 0px) - var(--size) / 2);
+  top: calc(var(--film-top, 0px) + var(--at-y, 0px) - var(--size) / 2);
+  width: var(--size);
+  height: var(--size);
+  overflow: hidden;
+  border-radius: 50%;
+  /* Past the edge of the film the lens shows the card. */
+  background: var(--card);
+  box-shadow:
+    0 0 0 3px var(--tray),
+    0 12px 18px -4px rgb(16 17 19 / 0.45);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.14s ease,
+    visibility 0s 0.14s;
+}
+
+.table-slide__lens[data-on] {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.table-slide__film--magnified {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--film-w);
+  max-width: none;
+  height: var(--film-h);
+  /* The small picture stands in until the large one has arrived. */
+  background-position: center;
+  background-size: cover;
+  transform-origin: 0 0;
+  transform: translate(
+      calc(var(--size) / 2 - var(--at-x, 0px) * var(--zoom)),
+      calc(var(--size) / 2 - var(--at-y, 0px) * var(--zoom))
+    )
+    scale(var(--zoom));
+}
+
+/* Picked up ---------------------------------------------------------------- */
+
+.table-slide:has(:focus-visible) {
+  z-index: 1;
+}
+
+.table-slide__button:focus-visible .table-slide__mount {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  translate: 0 calc(-1 * var(--lift));
+  rotate: 0deg;
+  scale: 1.02;
+}
+
+.table-slide__button:focus-visible .table-slide__mount::before {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .table-slide:hover {
+    z-index: 2;
+  }
+
+  .table-slide__button:hover .table-slide__mount {
+    translate: 0 calc(-1 * var(--lift));
+    rotate: 0deg;
+    scale: 1.02;
+  }
+
+  .table-slide__button:hover .table-slide__mount::before {
+    opacity: 1;
+  }
+}
+
+/* Pressed back towards the table, on its way to the projector. */
+.table-slide__button:active .table-slide__mount {
+  scale: 0.985;
+  transition-duration: 0.12s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-slide__mount,
+  .table-slide__mount::before {
+    transition: none;
+  }
+
+  .table-slide__lens {
+    display: none;
+  }
+}

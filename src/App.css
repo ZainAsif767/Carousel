@@ -1,52 +1,75 @@
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    border: none;
-    outline: none;
-    text-decoration: none;
-    list-style: square;
-    font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
+.app {
+  --gutter: clamp(12px, 2.4vw, 32px);
+
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: clamp(12px, 1.8vw, 20px);
+  min-height: 100dvh;
+  max-width: 1760px;
+  margin-inline: auto;
+  padding: clamp(12px, 1.8vw, 20px) var(--gutter) clamp(10px, 1.4vw, 16px);
 }
 
-body {
-    background-color: #eaeaea;
-    overflow: hidden;
-    width: 100%;
-    height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    /* background-color: #242424; */
+.app__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
-.App {
-    position: relative;
-    /* Set the parent container to relative so the button can be positioned relative to it */
+.app__title {
+  font-size: clamp(1.625rem, 3.6vw, 2.25rem);
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 1;
+  letter-spacing: -0.015em;
 }
 
-
-.button-container {
-    position: fixed;
-    top: 20px;
-    /* Adjust the value to change the vertical position */
-    left: 20px;
-    /* Adjust the value to change the horizontal position */
-    z-index: 999;
-    /* Ensure the button appears above other content on the page */
+.app__tools {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 1vw, 12px);
 }
 
-.container {
-    margin-top: 0px;
-    /* Add some top margin to create space between the button and the content */
+.app__main {
+  min-width: 0;
+  /* Changes places with the other view while the header stays, see base.css. */
+  view-transition-name: view;
 }
 
-/* Optional styles for the button */
-.button-container button {
-    padding: 10px 20px;
-    background-color: #007bff;
-    color: #fff;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
+/* The projector takes exactly the rest of the screen; the light table scrolls. */
+.app[data-view='showcase'] {
+  height: 100dvh;
+}
+
+/* On a very short window the page scrolls rather than crushing the screen. */
+.app[data-view='showcase'] .app__main {
+  min-height: 400px;
+}
+
+.app[data-view='grid'] .app__main {
+  padding-top: clamp(8px, 2vw, 28px);
+}
+
+/* The maker's mark, set small under the work like a plate on the machine. */
+.app__footer {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.app__maker {
+  display: inline-block;
+  padding-block: 2px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .app__maker:hover {
+    color: var(--spot-text);
+  }
 }

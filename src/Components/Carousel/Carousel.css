@@ -1,131 +1,737 @@
-.container {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: 1000px;
-    height: 600px;
-    padding: 50px;
-    background-color: #f5f5f5;
-    box-shadow: 0 30px 50px #a9a8a8;
+.carousel {
+  height: 100%;
 }
 
-#slide {
-    width: max-content;
-    margin-top: 50px;
+/* ---------- Stage: the screen ---------- */
+
+.stage {
+  position: relative;
+  height: 100%;
+  container: stage / size;
+  overflow: hidden;
+  /* The black masking around a projection screen. */
+  border: clamp(5px, 0.7vw, 10px) solid var(--tray);
+  border-radius: 8px;
+  background: var(--tray);
+  /* Lights on, the screen hangs in front of a wall. Lights off, the only thing
+     around it is a little of its own light on that wall. */
+  box-shadow:
+    0 18px 36px -18px light-dark(rgb(31 32 34 / 0.45), transparent),
+    0 0 72px light-dark(transparent, rgb(255 244 220 / 0.07));
+  color: #fff;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+
+  --duration: 0.85s;
 }
 
-.item {
-    width: 200px;
-    height: 300px;
-    background-position: 50% 50%;
-    display: inline-block;
-    transition: 0.8s;
-    background-size: cover;
-    position: absolute;
-    z-index: 1;
-    top: 50%;
-    transform: translate(0, -50%);
-    border-radius: 20px;
-    box-shadow: 0 30px 50px #505050;
+/* Geometry shared by the slides and by the layers around them. Container units
+   resolve here, on the stage's children.
+
+   A waiting slide is two things: a card mount at its real size, and in its
+   window the whole picture, cropped by clip-path and scaled down by --scale.
+   --win-* is the window as seen; --crop-* is the same window at full size. */
+.slides,
+.panels,
+.stage-machine {
+  --pad: clamp(18px, 4cqw, 52px);
+  --gap: 12px;
+  --bay: 16px;
+  --machine: 68px;
+  /* How deep a mount stands in the machine. */
+  --sunk: 14px;
+
+  --scale: 0.36;
+  --win-h: calc(var(--scale) * 100cqh);
+  --win-w: calc(var(--win-h) / 1.5);
+  --rim: clamp(10px, 2cqh, 18px);
+  --rim-top: 34px;
+  --rim-bottom: calc(42px + var(--sunk));
+
+  --crop-w: calc(var(--win-w) / var(--scale));
+  --crop-h: calc(var(--win-h) / var(--scale));
+  --mount-w: calc(var(--win-w) + 2 * var(--rim));
+  --mount-h: calc(var(--win-h) + var(--rim-top) + var(--rim-bottom));
+  --step: calc(var(--mount-w) + var(--gap));
+  --row-w: calc(var(--thumbs) * var(--step) - var(--gap));
+  --row-left: calc(100cqw - var(--pad) - var(--bay) - var(--row-w));
+  --row-bottom: calc(var(--machine) - var(--sunk));
+  --row-top: calc(var(--row-bottom) + var(--mount-h));
 }
 
-/* .item:nth-child(1), */
-.item:nth-child(2) {
+/* ---------- Slides ---------- */
+
+.slides {
+  position: absolute;
+  inset: 0;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  transition: translate 0.25s var(--ease-out);
+
+  --row-x: calc((var(--slot) - 1) * var(--step));
+  --x: calc(var(--row-left) + var(--row-x) + var(--mount-w) / 2 - 50cqw);
+  --y: calc(50cqh - var(--row-bottom) - var(--rim-bottom) - var(--win-h) / 2);
+  --clip-window: inset(
+    calc((100cqh - var(--crop-h)) / 2) calc((100cqw - var(--crop-w)) / 2) round
+      calc(3px / var(--scale))
+  );
+  /* Far enough down for the machine to have swallowed the whole mount. */
+  --drop: calc(var(--mount-h) + var(--machine));
+}
+
+/* Front to back: the row, a picture going back to its mount, the open picture,
+   and the pictures it is landing on. */
+.slide:is([data-motion='return'], [data-motion='exit']) {
+  z-index: 11;
+}
+
+.slide[data-state='active'] {
+  z-index: 10;
+}
+
+.slide[data-state='covered'] {
+  z-index: var(--depth);
+}
+
+.slide[data-state='hidden'] {
+  visibility: hidden;
+}
+
+@media (hover: hover) {
+  .slide[data-state='thumb']:hover {
+    translate: 0 -8px;
+  }
+}
+
+.slide[data-state='thumb']:has(:focus-visible) {
+  translate: 0 -8px;
+}
+
+/* ---------- The picture: film in a window, or light on the screen ---------- */
+
+.slide__picture {
+  position: absolute;
+  inset: 0;
+  transform: translate3d(var(--x), var(--y), 0) scale(var(--scale));
+  clip-path: var(--clip-window);
+  transition:
+    transform var(--duration) var(--ease-gate),
+    clip-path var(--duration) var(--ease-gate);
+}
+
+.slide:is([data-state='active'], [data-state='covered']) .slide__picture {
+  transform: translate3d(0, 0, 0) scale(1);
+  clip-path: inset(0px 0px round 0px);
+}
+
+/* The film sits a little behind the card. */
+.slide__picture::after {
+  content: '';
+  position: absolute;
+  inset: calc((100cqh - var(--crop-h)) / 2) calc((100cqw - var(--crop-w)) / 2);
+  box-shadow: inset 0 calc(2px / var(--scale)) calc(7px / var(--scale)) rgb(20 19 17 / 0.55);
+  transition: opacity calc(var(--duration) * 0.4) ease;
+}
+
+.slide:is([data-state='active'], [data-state='covered']) .slide__picture::after {
+  opacity: 0;
+}
+
+.slide__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* The lamp: bright in the middle, falling off to the edges. Over it, a darker
+   corner for the words to sit on. */
+.slide__shade {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 72% 108% at 0% 100%,
+      rgb(14 14 15 / 0.82),
+      rgb(14 14 15 / 0.66) 60%,
+      transparent
+    ),
+    radial-gradient(ellipse 78% 82% at 54% 44%, transparent 55%, rgb(14 14 15 / 0.5)),
+    radial-gradient(ellipse 48% 52% at 54% 42%, rgb(255 244 220 / 0.14), transparent);
+  opacity: 0;
+  transition: opacity var(--duration) ease;
+}
+
+.slide:is([data-state='active'], [data-state='covered']) .slide__shade {
+  opacity: 1;
+}
+
+/* Film waiting in the row has no lamp behind it yet. The timer is that light
+   arriving: it crosses the next film, and when it is all lit the slide opens. */
+.slide__unlit {
+  position: absolute;
+  inset: 0;
+  background: rgb(20 20 21 / 0.34);
+  transition: opacity var(--duration) ease;
+}
+
+.slide__unlit[data-timer='true'] {
+  left: calc((100cqw - var(--crop-w)) / 2);
+  border-left: calc(2px / var(--scale)) solid var(--lamp);
+  animation: stage-light-crosses var(--interval) linear both;
+}
+
+.stage[data-held='true'] .slide__unlit {
+  animation-play-state: paused;
+}
+
+.slide:is([data-state='active'], [data-state='covered']) .slide__unlit {
+  opacity: 0;
+  transition: none;
+}
+
+/* Only once the picture is back in its window; before that their edges would
+   show across it. */
+.slide[data-motion='return'] .slide__unlit,
+.slide[data-motion='return'] .slide__picture::after {
+  transition: opacity 0.3s ease calc(var(--duration) * 0.75);
+}
+
+@keyframes stage-light-crosses {
+  to {
+    transform: translate3d(var(--crop-w), 0, 0);
+  }
+}
+
+/* ---------- The mount ---------- */
+
+.mount {
+  position: absolute;
+  left: var(--row-left);
+  bottom: var(--row-bottom);
+  width: var(--mount-w);
+  height: var(--mount-h);
+  border-radius: 7px;
+  box-shadow: 0 6px 14px -4px rgb(14 14 15 / 0.5);
+  color: var(--card-ink);
+  text-align: left;
+  pointer-events: auto;
+  translate: var(--row-x) 0;
+  /* Same clock as the picture, so the two stay registered while the row moves. */
+  transition:
+    translate var(--duration) var(--ease-gate),
+    transform var(--duration) var(--ease-gate);
+}
+
+/* The picture has left for the screen: the card drops into the machine. The
+   sideways part waits until it is out of sight. */
+.slide:is([data-state='active'], [data-state='covered']) .mount {
+  visibility: hidden;
+  transform: translate3d(0, var(--drop), 0);
+  transition:
+    transform calc(var(--duration) * 0.6) cubic-bezier(0.5, 0, 0.9, 0.6),
+    translate 0s linear calc(var(--duration) * 0.6),
+    visibility 0s linear calc(var(--duration) * 0.6);
+}
+
+/* And comes back up under it. */
+.slide[data-motion='return'] .mount {
+  transition:
+    transform var(--duration) var(--ease-gate),
+    translate calc(var(--duration) * 0.25) var(--ease-out);
+}
+
+.mount__card {
+  --l: calc(var(--rim) + 2px);
+  --t: calc(var(--rim-top) + 2px);
+  --r: calc(100% - var(--l));
+  --b: calc(var(--rim-top) + var(--win-h) - 2px);
+
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--card-edge);
+  /* The window is a real hole, a touch smaller than the film behind it. */
+  clip-path: polygon(
+    evenodd,
+    0 0,
+    100% 0,
+    100% 100%,
+    0 100%,
+    0 0,
+    var(--l) var(--t),
+    var(--l) var(--b),
+    var(--r) var(--b),
+    var(--r) var(--t),
+    var(--l) var(--t)
+  );
+}
+
+/* The crease pressed into the card around the window. */
+.mount__card::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--rim-top) - 4px) calc(var(--rim) - 4px) auto;
+  height: calc(var(--win-h) + 8px);
+  border: 1px solid var(--card-edge);
+  border-radius: 4px;
+}
+
+.mount__card::after {
+  content: '';
+  position: absolute;
+  top: 11px;
+  right: var(--rim);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--spot);
+}
+
+.mount__stamp {
+  position: absolute;
+  top: 0;
+  left: var(--rim);
+  display: flex;
+  gap: 1ch;
+  font: 500 0.8125rem / var(--rim-top) var(--font-stamp);
+  color: var(--card-muted);
+}
+
+.mount__stamp > :first-child {
+  color: var(--card-ink);
+}
+
+.mount__title {
+  position: absolute;
+  inset: auto var(--rim) var(--sunk);
+  overflow: hidden;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: calc(var(--rim-bottom) - var(--sunk));
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Named motions ---------- */
+
+/* These start in place, not from wherever the slide last was. */
+.slide:is(
+    [data-motion='reveal'],
+    [data-motion='fade'],
+    [data-motion='enter'],
+    [data-motion='rejoin']
+  )
+  > * {
+  transition: none;
+}
+
+.slide[data-motion='fade'] .slide__picture {
+  animation: stage-picture-fade 0.5s ease;
+}
+
+@keyframes stage-picture-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Coming in and going out move the whole slide, on top of whatever its mount and
+   picture are doing, so the two cannot come apart when a move is interrupted. */
+.slide[data-door] {
+  --door: 0px, var(--drop);
+  animation: stage-door-in var(--duration) var(--ease-gate);
+}
+
+.slide[data-door^='side'] {
+  --door: calc(100cqw - var(--row-left) - (var(--thumbs) - 1) * var(--step)), 0px;
+}
+
+/* The row has already moved up by the time a covered slide comes back. */
+.slide[data-door$='late'] {
+  animation-duration: calc(var(--duration) * 0.7);
+  animation-timing-function: var(--ease-out);
+}
+
+.slide[data-motion='exit'] {
+  animation: stage-door-out var(--duration) var(--ease-gate);
+}
+
+@keyframes stage-door-in {
+  from {
+    transform: translate(var(--door));
+  }
+}
+
+@keyframes stage-door-out {
+  from {
+    visibility: visible;
+  }
+  to {
+    visibility: visible;
+    transform: translate(var(--door));
+  }
+}
+
+/* A picture arriving on the screen pulls into focus, once. */
+.slide:is([data-motion='expand'], [data-motion='reveal'], [data-motion='fade']) .slide__image {
+  animation: stage-pull-focus calc(var(--duration) * 1.3) var(--ease-out);
+}
+
+@keyframes stage-pull-focus {
+  0% {
+    filter: blur(0);
+    animation-timing-function: ease-in;
+  }
+  50% {
+    filter: blur(7px);
+    transform: scale(1.02);
+  }
+  100% {
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+
+/* ---------- Words ---------- */
+
+.panels {
+  position: absolute;
+  z-index: 13;
+  left: var(--pad);
+  bottom: var(--pad);
+  width: min(34rem, calc(var(--row-left) - var(--bay) - var(--pad) - 28px));
+  display: grid;
+  pointer-events: none;
+}
+
+.panel {
+  position: relative;
+  grid-area: 1 / 1;
+  align-self: end;
+  display: grid;
+  gap: 14px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.panel[data-active='true'] {
+  opacity: 1;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.panel[data-active='true'] > * {
+  animation: stage-panel-rise 0.7s var(--ease-out) backwards;
+  animation-delay: calc(0.3s + var(--i, 0) * 60ms);
+}
+
+.panel > :nth-child(2) {
+  --i: 1;
+}
+
+.panel > :nth-child(3) {
+  --i: 2;
+}
+
+.panel > :nth-child(n + 4) {
+  --i: 3;
+}
+
+@keyframes stage-panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+}
+
+.panel__title {
+  font-size: clamp(2.75rem, 7.2cqw, 6rem);
+  font-weight: 700;
+  font-stretch: 75%;
+  line-height: 0.92;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.panel__summary {
+  max-width: 30rem;
+  font-size: clamp(1rem, 1.5cqw, 1.1875rem);
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.panel__facts {
+  font-size: 0.9375rem;
+  color: rgb(255 255 255 / 0.86);
+}
+
+.panel__credit {
+  position: absolute;
+  top: calc(100% + 14px);
+  left: 0;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  color: rgb(255 255 255 / 0.8);
+}
+
+.panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 7px;
+  background: var(--tray);
+  box-shadow: inset 0 0 0 1px rgb(236 235 230 / 0.2);
+  color: var(--tray-ink);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    scale 0.15s ease;
+}
+
+.action[data-primary='true'] {
+  background: var(--card);
+  box-shadow: none;
+  color: var(--card-ink);
+}
+
+.action:active {
+  scale: 0.97;
+}
+
+@media (hover: hover) {
+  .action:hover {
+    background: var(--tray-raised);
+  }
+
+  .action[data-primary='true']:hover {
+    background: var(--lamp);
+  }
+}
+
+/* ---------- The machine ---------- */
+
+/* Stands in front of the screen's lower corner. Mounts wait in it, and drop into
+   it when they are shown. */
+.stage-machine {
+  position: absolute;
+  z-index: 13;
+  left: calc(var(--row-left) - var(--bay));
+  right: 0;
+  bottom: 0;
+  height: var(--machine);
+  padding-inline: var(--bay) calc(var(--pad) + var(--bay));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-radius: 10px 0 0;
+  background: var(--tray);
+  box-shadow:
+    inset 0 1px 0 rgb(236 235 230 / 0.2),
+    0 -5px 10px -4px rgb(14 14 15 / 0.45);
+  color: var(--tray-ink);
+}
+
+.stage-machine__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stage-machine__slot {
+  margin-right: 8px;
+  font: 500 1.0625rem / 1 var(--font-stamp);
+}
+
+.stage-key {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 44px;
+  border-radius: 7px;
+  background: var(--tray-raised);
+  box-shadow:
+    inset 0 1px 0 rgb(236 235 230 / 0.16),
+    0 2px 0 rgb(14 14 15 / 0.6);
+  transition:
+    background-color 0.2s ease,
+    translate 0.1s ease,
+    box-shadow 0.1s ease;
+}
+
+.stage-key:active {
+  translate: 0 2px;
+  box-shadow:
+    inset 0 1px 0 rgb(236 235 230 / 0.08),
+    0 0 0 rgb(14 14 15 / 0.6);
+}
+
+@media (hover: hover) {
+  .stage-key:hover {
+    background: color-mix(in srgb, var(--tray-raised), var(--tray-ink) 14%);
+  }
+}
+
+/* A dark band inside a light one shows up on any picture. */
+.stage :is(.mount, .action, .stage-key):focus-visible {
+  outline: 3px solid var(--lamp);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--tray);
+}
+
+/* ---------- Squarer stages: smaller mounts, to leave the words some width ---------- */
+
+@container stage (max-aspect-ratio: 3/2) {
+  .slides,
+  .panels,
+  .stage-machine {
+    --scale: 0.3;
+  }
+}
+
+/* ---------- Upright or small stages: words above, mounts along the bottom ---------- */
+
+@container stage (max-aspect-ratio: 4/3) or ((max-aspect-ratio: 3/2) and (max-width: 800px)) {
+  .slides,
+  .panels,
+  .stage-machine {
+    --gap: 10px;
+    --bay: 0px;
+    --machine: 60px;
+    --sunk: 10px;
+    --scale: 0.32;
+    --rim: clamp(6px, 1.6cqw, 12px);
+    --rim-top: 24px;
+    --rim-bottom: calc(28px + var(--sunk));
+    /* Three across, unless the stage is too short or too narrow for that. */
+    --win-w: min(
+      calc((100cqw - 2 * var(--pad) - 2 * var(--gap)) / 3 - 2 * var(--rim)),
+      calc(var(--scale) * 94cqw),
+      calc(var(--scale) * 100cqh / 1.5)
+    );
+    --win-h: calc(var(--win-w) * 1.5);
+    --row-left: var(--pad);
+  }
+
+  .panels {
+    right: var(--pad);
+    bottom: calc(var(--row-top) + 22px);
+    width: auto;
+  }
+
+  .panel {
+    gap: 10px;
+  }
+
+  .panel__title {
+    font-size: clamp(2.5rem, 11cqw, 4.5rem);
+  }
+
+  .panel__credit {
+    position: static;
+  }
+
+  .stage-machine {
     left: 0;
-    top: 0;
-    transform: translate(0, 0);
+    padding-inline: var(--pad);
     border-radius: 0;
-    width: 100%;
-    height: 100%;
-    box-shadow: none;
+  }
+
+  .mount__card::after {
+    top: 8px;
+    width: 9px;
+    height: 9px;
+  }
+
+  .mount__stamp {
+    font-size: 0.6875rem;
+  }
+
+  .mount__title {
+    font-size: 0.875rem;
+  }
+
+  .slide__shade {
+    /* As tall as the longest text, so the title never leaves it. */
+    --words: calc(var(--row-top) + 310px);
+    background:
+      linear-gradient(
+        to top,
+        rgb(14 14 15 / 0.82),
+        rgb(14 14 15 / 0.64) var(--words),
+        transparent calc(var(--words) + 130px)
+      ),
+      radial-gradient(ellipse 80% 40% at 50% 26%, rgb(255 244 220 / 0.12), transparent);
+  }
 }
 
-.item:nth-child(3) {
-    left: 50%;
+@container stage (max-width: 520px) {
+  .slide__shade {
+    --words: calc(var(--row-top) + 350px);
+  }
 }
 
-.item:nth-child(4) {
-    left: calc(50% + 220px);
+@container stage (max-aspect-ratio: 3/2) and (max-width: 800px) and (max-height: 520px) {
+  .slides,
+  .panels,
+  .stage-machine {
+    --scale: 0.2;
+  }
+
+  .panel__title {
+    font-size: 2.5rem;
+  }
 }
 
-.item:nth-child(5) {
-    left: calc(50% + 440px);
-}
-
-.item:nth-child(n + 6) {
-    left: calc(50% + 660px);
-    opacity: 0;
-}
-
-.item .content {
-    position: absolute;
-    top: 50%;
-    left: 100px;
-    width: 300px;
-    text-align: left;
-    padding: 0;
-    color: #eee;
-    transform: translate(0, -50%);
+/* The facts line is the first to go when a stage is short. */
+@container stage ((max-aspect-ratio: 4/3) and (max-height: 680px)) or (max-height: 560px) {
+  .panel__facts {
     display: none;
+  }
 }
 
-.item:nth-child(2) .content {
-    display: block;
-    z-index: 11111;
-}
+/* ---------- Reduced motion: no travel, one short fade ---------- */
 
-.item .name {
-    font-size: 50px;
-    font-weight: bold;
-    opacity: 0;
-    animation: showcontent 1s ease-in-out 1 forwards;
-}
+@media (prefers-reduced-motion: reduce) {
+  .slide,
+  .slide > *,
+  .slide__shade,
+  .slide__picture::after,
+  .slide__unlit,
+  .slide[data-state] .mount {
+    transition: none;
+  }
 
-.item .des {
-    font-size: 13px;
-    margin: 20px 0;
-    opacity: 0;
-    animation: showcontent 1s ease-in-out 0.3s 1 forwards;
-}
+  .slide[data-door],
+  .slide[data-motion] > *,
+  .slide[data-motion] .slide__image,
+  .panel[data-active='true'] > * {
+    animation: none;
+  }
 
-.item button {
-    padding: 10px 20px;
-    border: none;
-    opacity: 0;
-    animation: showcontent 1s ease-in-out 0.6s 1 forwards;
-}
+  .slide[data-state='active'][data-motion] .slide__picture {
+    animation: stage-picture-fade 0.3s ease;
+  }
 
-@keyframes showcontent {
-    from {
-        opacity: 0;
-        transform: translate(0, 100px);
-        filter: blur(33px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translate(0, 0);
-        filter: blur(0);
-    }
-}
-
-.buttons {
-    position: absolute;
-    bottom: 30px;
-    z-index: 222222;
-    text-align: center;
-    width: 100%;
-}
-
-.buttons button {
-    width: 50px;
-    height: 50px;
-    border-radius: 50%;
-    border: 1px solid #555;
-    transition: 0.5s;
-}
-
-.buttons button:hover {
-    background-color: #bac383;
+  .slide[data-state='thumb']:is(:hover, :has(:focus-visible)) {
+    translate: none;
+  }
 }

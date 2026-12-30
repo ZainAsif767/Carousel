@@ -1,16 +1,24 @@
 <!doctype html>
 <html lang="en">
-
-<head>
-  <meta charset="UTF-8" />
-  <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Useful Components</title>
-</head>
-
-<body>
-  <div id="root"></div>
-  <script type="module" src="/src/main.jsx"></script>
-</body>
-
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Carousel</title>
+    <meta name="description" content="A carousel and a light table for showing projects, one slide at a time or all at once." />
+    <!-- The values of --room in base.css. ThemeToggle picks one once a choice is made. -->
+    <meta name="theme-color" content="#e7eae9" media="(prefers-color-scheme: light)" data-room="light" />
+    <meta name="theme-color" content="#17181a" media="(prefers-color-scheme: dark)" data-room="dark" />
+    <script>
+      // Apply a saved theme before first paint so the page never flashes.
+      try {
+        const saved = localStorage.getItem('theme')
+        if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>
